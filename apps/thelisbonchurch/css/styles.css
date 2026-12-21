@@ -54,11 +54,10 @@
     transform: translate(-50%, -50%);
 }
 
-/* Circular branding for the site and React Bricks login screen. */
+/* Keep the transparent mark square in the shared site and admin layouts. */
 img[src*="lisbon-logo"] {
-    border-radius: 50%;
     aspect-ratio: 1;
-    object-fit: cover;
+    object-fit: contain;
     object-position: center;
 }
 
