@@ -8,40 +8,77 @@ interface PhotoGridItemProps {
   backgroundImageFadeEnabled: boolean;
   title: string;
   href: string;
+  mosaicFit?: keyof typeof mosaicImageClasses;
+  mosaic?: boolean;
+  bottomLeft?: boolean;
 }
+
+const mosaicImageClasses = {
+  portrait: "object-cover object-[50%_20%]",
+  center: "object-cover",
+  left: "object-cover object-left",
+  right: "object-cover object-right",
+  contain: "object-contain",
+};
 
 const PhotoGridItem: types.Brick<PhotoGridItemProps> = ({
   backgroundImageFadeEnabled,
   href,
+  mosaic,
+  mosaicFit = "portrait",
+  bottomLeft,
 }) => (
-  <div className="flex relative cursor-pointer overflow-hidden">
+  <div
+    className={`flex cursor-pointer overflow-hidden ${
+      mosaic ? "absolute inset-0 bg-black" : "relative"
+    }`}
+  >
     <Link
-      className="flex flex-col justify-center items-center"
+      className={`group flex flex-col justify-center items-center focus-visible:outline focus-visible:-outline-offset-4 focus-visible:outline-white ${
+        mosaic || bottomLeft ? "w-full [container-type:inline-size]" : ""
+      }`}
       href={href}
       target="_blank"
     >
-      <div className="absolute z-10">
+      <div
+        className={`absolute z-10 ${
+          bottomLeft ? "bottom-0 left-0 w-full p-[6%] text-left" : "text-center"
+        }`}
+      >
         <Text
           propName="title"
           placeholder="Title..."
           renderBlock={({ children }) => (
-            <h2 className="text-center font-bold text-4xl text-white">
+            <h2
+              className={`text-white ${
+                mosaic || bottomLeft
+                  ? "font-extrabold text-[clamp(14px,8.5cqw,56px)] leading-none tracking-tight [overflow-wrap:anywhere]"
+                  : "font-bold text-4xl"
+              }`}
+            >
               {children}
             </h2>
           )}
         />
       </div>
 
-      {/* Image Overlay Fade */}
-      <div
-        className={`absolute z-[1] w-full h-full pointer-events-none ${
-          backgroundImageFadeEnabled ? "bg-black opacity-40" : ""
-        }`}
-      ></div>
+      {backgroundImageFadeEnabled && (
+        <div
+          className={`absolute inset-0 z-[1] pointer-events-none ${
+            bottomLeft
+              ? "bg-gradient-to-t from-black/85 via-black/10 to-transparent"
+              : "bg-black opacity-40"
+          }`}
+        />
+      )}
       <Image
         propName="backgroundImage"
         aspectRatio={1}
-        imageClassName="z-0 object-cover aspect-square transition-all duration-500 hover:scale-110"
+        imageClassName={
+          mosaic
+            ? `absolute inset-0 h-full w-full ${mosaicImageClasses[mosaicFit]} motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-105`
+            : "z-0 object-cover aspect-square transition-all duration-500 hover:scale-110"
+        }
         alt=""
       />
     </Link>
@@ -94,6 +131,21 @@ PhotoGridItem.schema = {
       name: "backgroundImage",
       label: "Background Image",
       type: types.SideEditPropType.Image,
+    },
+    {
+      name: "mosaicFit",
+      label: "Mosaic Image Fit",
+      type: types.SideEditPropType.Select,
+      selectOptions: {
+        display: types.OptionsDisplay.Select,
+        options: [
+          { value: "portrait", label: "Fill • Prefer Top" },
+          { value: "center", label: "Fill • Centre" },
+          { value: "left", label: "Fill • Left" },
+          { value: "right", label: "Fill • Right" },
+          { value: "contain", label: "Show Full Image" },
+        ],
+      },
     },
     // Background Image Fade
     {

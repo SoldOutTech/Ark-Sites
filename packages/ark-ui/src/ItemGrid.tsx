@@ -1,26 +1,14 @@
 "use client";
 
-import {
-  Text,
-  RichText,
-  Image,
-  Link,
-  useAdminContext,
-  Repeater,
-} from "react-bricks/frontend";
-import React, { useRef } from "react";
-import { types } from "react-bricks/frontend";
-import { AutoTextSize } from "auto-text-size";
+import React from "react";
+import { Image, Repeater, types } from "react-bricks/frontend";
 import { ScrollParallax } from "react-just-parallax";
-import { ImageProps } from "next/image";
 import { ArKUIColours } from "./colors";
-import { HeaderText, BodyText, HeaderLevel } from "./Components/Text";
+import { HeaderText, HeaderLevel } from "./Components/Text";
 import {
   GradientFadeOverlay,
   GradientOverlayPosition,
 } from "./Components/GradientOverlay";
-import { ParallaxBackgroundImage } from "./Components/Parallax";
-import PhotoGridItem from "./Components/PhotoGridItem";
 import blockNames from "./blockNames";
 
 interface ItemGridProps {
@@ -40,6 +28,8 @@ interface ItemGridProps {
   bottomGradientEndColour: types.IColor;
 
   // Layout
+  layoutStyle?: "classic" | "mosaic";
+  titlePosition?: "auto" | "center" | "bottom-left";
   maxNumOfCols: string;
   headerTextAlignment: HeaderTextAlignment;
 }
@@ -63,6 +53,30 @@ const getHeaderAlignmentClass = (alignment: HeaderTextAlignment) => {
   }
 };
 
+// Each trio fills two rows on phones and one row on desktop.
+// Alternate the desktop feature and fill incomplete final rows.
+function renderMosaicTile(
+  item: React.ReactElement,
+  index: number,
+  count: number,
+) {
+  const groupSize = Math.min(3, count - (index - (index % 3)));
+  const featured = index % 6 === 0 || index % 6 === 5;
+
+  return (
+    <div
+      key={item.key ?? index}
+      className={`relative min-w-0 lg:aspect-auto ${
+        index % 3 === 0 || groupSize < 3
+          ? "col-span-2 aspect-[4/3]"
+          : "aspect-[4/5]"
+      } ${groupSize === 1 ? "lg:col-span-4" : groupSize === 2 || featured ? "lg:col-span-2" : "lg:col-span-1"}`}
+    >
+      {item}
+    </div>
+  );
+}
+
 const ItemGrid: types.Brick<ItemGridProps> = ({
   showBackgroundTitleText,
   backgroundTitleText,
@@ -76,27 +90,15 @@ const ItemGrid: types.Brick<ItemGridProps> = ({
   bottomGradientEndColour,
 
   // Layout
+  layoutStyle = "classic",
+  titlePosition = "auto",
   maxNumOfCols,
   headerTextAlignment = HeaderTextAlignment.left,
 }) => {
-  const { isAdmin } = useAdminContext();
-  const GridItem = () => (
-    <div className="flex relative cursor-pointer overflow-hidden">
-      <Link className="flex flex-col justify-center items-center" href="/about">
-        <h2 className="absolute z-10 text-center font-bold text-4xl">
-          SINGLES
-        </h2>
-        {/* Image Overlay Fade */}
-        <div className="absolute w-full h-full bg-black z-[1] opacity-40 pointer-events-none"></div>
-        <Image
-          imageClassName="z-0 object-cover transition-all duration-500 hover:scale-110"
-          alt=""
-          readonly
-          source={backgroundImage}
-        />
-      </Link>
-    </div>
-  );
+  const mosaic = layoutStyle === "mosaic";
+  const bottomLeft =
+    titlePosition === "auto" ? mosaic : titlePosition === "bottom-left";
+  const classicGrid = `grid grid-cols-1 md:grid-cols-2 ${maxNumOfCols ?? "xl:grid-cols-3"} gap-4`;
 
   return (
     <div
@@ -114,10 +116,14 @@ const ItemGrid: types.Brick<ItemGridProps> = ({
         tailwindColour={bottomGradientEndColour.color}
       />
 
-      <div className="p-10 lg:p-20 mr-auto mb-auto z-10 flex flex-col w-full justify-center">
+      <div
+        className={`mr-auto mb-auto z-10 flex flex-col w-full justify-center ${
+          mosaic ? "py-10 lg:py-20" : "p-10 lg:p-20"
+        }`}
+      >
         <div
-          className={`flex flex-col ${getHeaderAlignmentClass(
-            headerTextAlignment
+          className={`flex flex-col ${mosaic ? "px-5 lg:px-20" : ""} ${getHeaderAlignmentClass(
+            headerTextAlignment,
           )}`}
         >
           <HeaderText
@@ -136,18 +142,39 @@ const ItemGrid: types.Brick<ItemGridProps> = ({
             headerLevel={HeaderLevel.h3}
             textColour={ArKUIColours.WHITE.value}
           />
-          {/* <BodyText propName="bodyText" placeholder="Body Text Here..." /> */}
         </div>
 
-        {/* Photo Grid */}
         <div
-          className={`grid grid-cols-1 md:grid-cols-2 ${
-            maxNumOfCols ?? "xl:grid-cols-3"
-          } gap-4 z-10 relative mt-10 max-w-screen-2xl m-auto`}
+          className={`relative z-10 mx-auto mt-10 max-w-screen-2xl ${
+            mosaic
+              ? "w-full"
+              : bottomLeft
+                ? `w-full ${classicGrid}`
+                : classicGrid
+          }`}
         >
-          {/* Grid Item */}
-          <Repeater propName="photoGridItems" />
-          <Repeater propName="profileGridItems" />
+          <Repeater
+            propName="photoGridItems"
+            itemProps={{ mosaic, bottomLeft }}
+            renderWrapper={
+              mosaic
+                ? (items) => (
+                    <div className="grid grid-cols-2 gap-[3px] lg:grid-cols-4 lg:auto-rows-[min(31vw,476px)]">
+                      {items}
+                    </div>
+                  )
+                : undefined
+            }
+            renderItemWrapper={mosaic ? renderMosaicTile : undefined}
+          />
+          <Repeater
+            propName="profileGridItems"
+            renderWrapper={
+              mosaic
+                ? (items) => <div className={classicGrid}>{items}</div>
+                : undefined
+            }
+          />
         </div>
       </div>
 
@@ -188,7 +215,9 @@ ItemGrid.schema = {
     topGradientEndColour: ArKUIColours.TRANSPARENT.value,
     bottomGradientEndColour: ArKUIColours.TRANSPARENT.value,
     backgroundImageFadeEnabled: true,
-    maxNumberOfColumns: "grid-cols-3",
+    layoutStyle: "classic",
+    titlePosition: "auto",
+    maxNumOfCols: "xl:grid-cols-3",
     headerTextAlignment: HeaderTextAlignment.left,
   }),
   repeaterItems: [
@@ -306,7 +335,33 @@ ItemGrid.schema = {
       groupName: "Layout",
       props: [
         {
+          name: "layoutStyle",
+          label: "Layout Style",
+          type: types.SideEditPropType.Select,
+          selectOptions: {
+            display: types.OptionsDisplay.Select,
+            options: [
+              { value: "classic", label: "Classic Grid" },
+              { value: "mosaic", label: "Editorial Mosaic" },
+            ],
+          },
+        },
+        {
+          name: "titlePosition",
+          label: "Photo Title Position",
+          type: types.SideEditPropType.Select,
+          selectOptions: {
+            display: types.OptionsDisplay.Select,
+            options: [
+              { value: "auto", label: "Layout Default" },
+              { value: "center", label: "Centre" },
+              { value: "bottom-left", label: "Bottom Left" },
+            ],
+          },
+        },
+        {
           name: "maxNumOfCols",
+          show: (props) => props.layoutStyle !== "mosaic",
           label: "Number of Columns (For Large Screen)",
           type: types.SideEditPropType.Select,
           selectOptions: {
